@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     )
 
     # ==========================================================================
+    # Authentication
+    # ==========================================================================
+    api_auth_key: str = Field(
+        default="",
+        description="API key for authentication. If empty, no auth is enforced.",
+    )
+
+    # ==========================================================================
     # API Configuration
     # ==========================================================================
     api_host: str = Field(

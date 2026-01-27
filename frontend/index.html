@@ -2769,10 +2769,20 @@
                 } else {
                     this.baseUrl = baseUrl;
                 }
+                this.apiKey = null;
                 this.defaultHeaders = {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json'
                 };
+            }
+
+            setApiKey(key) {
+                this.apiKey = key;
+                if (key) {
+                    this.defaultHeaders['X-API-Key'] = key;
+                } else {
+                    delete this.defaultHeaders['X-API-Key'];
+                }
             }
 
             async request(endpoint, options = {}) {

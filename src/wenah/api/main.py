@@ -13,10 +13,13 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
+import secrets
+
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from wenah.api.routes import assess_router, check_router, guidance_router
 from wenah.api.schemas import (
@@ -89,6 +92,35 @@ async def lifespan(app: FastAPI):
 
 
 # =============================================================================
+# Authentication Middleware
+# =============================================================================
+
+# Paths that never require authentication
+PUBLIC_PATHS = {"/health", "/health/live", "/health/ready", "/health/detailed", "/docs", "/redoc", "/openapi.json"}
+
+
+class APIKeyAuthMiddleware(BaseHTTPMiddleware):
+    """Middleware that enforces API key authentication via X-API-Key header."""
+
+    def __init__(self, app, api_key: str):
+        super().__init__(app)
+        self.api_key = api_key
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path.rstrip("/")
+        if path in PUBLIC_PATHS or not self.api_key:
+            return await call_next(request)
+
+        provided_key = request.headers.get("X-API-Key", "")
+        if not provided_key or not secrets.compare_digest(provided_key, self.api_key):
+            return JSONResponse(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                content={"error": "Unauthorized", "detail": "Invalid or missing API key", "code": "AUTH_ERROR"},
+            )
+        return await call_next(request)
+
+
+# =============================================================================
 # Application Factory
 # =============================================================================
 
@@ -145,7 +177,9 @@ Verify compliance before product launch:
 
 ## Authentication
 
-Currently no authentication is required. API rate limiting may apply.
+Set the `API_AUTH_KEY` environment variable to enable API key authentication.
+When enabled, include the key in the `X-API-Key` header with every request.
+Health check endpoints remain publicly accessible.
         """,
         version="0.1.0",
         docs_url="/docs",
@@ -165,6 +199,10 @@ Currently no authentication is required. API rate limiting may apply.
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # Configure API key authentication
+    if settings.api_auth_key:
+        app.add_middleware(APIKeyAuthMiddleware, api_key=settings.api_auth_key)
 
     # Include routers
     app.include_router(assess_router, prefix="/api/v1")
