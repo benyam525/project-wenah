@@ -97,6 +97,113 @@
         }
 
         /* ========================================
+           PASSWORD GATE
+           ======================================== */
+
+        .password-gate {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--void);
+        }
+
+        .password-gate.hidden {
+            display: none;
+        }
+
+        .password-card {
+            text-align: center;
+            padding: var(--space-3xl) var(--space-2xl);
+            max-width: 380px;
+            width: 100%;
+        }
+
+        .password-logo {
+            color: var(--gold);
+            margin-bottom: var(--space-lg);
+        }
+
+        .password-title {
+            font-family: var(--font-display);
+            font-size: 2.4rem;
+            font-weight: 700;
+            color: var(--ivory);
+            letter-spacing: 0.04em;
+            margin-bottom: var(--space-xs);
+        }
+
+        .password-subtitle {
+            font-size: 0.85rem;
+            color: var(--smoke);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: var(--space-2xl);
+        }
+
+        .password-form {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-md);
+        }
+
+        .password-input-wrap {
+            position: relative;
+        }
+
+        .password-input {
+            width: 100%;
+            padding: 14px 18px;
+            background: var(--charcoal);
+            border: 1px solid var(--ash);
+            border-radius: 8px;
+            color: var(--pearl);
+            font-family: var(--font-body);
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .password-input:focus {
+            border-color: var(--gold);
+        }
+
+        .password-input::placeholder {
+            color: var(--smoke);
+        }
+
+        .password-btn {
+            padding: 14px 18px;
+            background: var(--gold);
+            color: var(--void);
+            border: none;
+            border-radius: 8px;
+            font-family: var(--font-body);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .password-btn:hover {
+            background: var(--amber);
+        }
+
+        .password-error {
+            color: var(--critical);
+            font-size: 0.85rem;
+            margin-top: var(--space-xs);
+        }
+
+        body.gated .mobile-header,
+        body.gated .sidebar-overlay,
+        body.gated .app-container {
+            display: none;
+        }
+
+        /* ========================================
            LAYOUT
         ======================================== */
 
@@ -2039,6 +2146,28 @@
     </style>
 </head>
 <body>
+    <!-- Password Gate -->
+    <div id="passwordGate" class="password-gate">
+        <div class="password-card">
+            <div class="password-logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="48" height="48">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                    <path d="M2 17l10 5 10-5"/>
+                    <path d="M2 12l10 5 10-5"/>
+                </svg>
+            </div>
+            <h1 class="password-title">Equitas</h1>
+            <p class="password-subtitle">Civil Rights Compliance Platform</p>
+            <form id="passwordForm" class="password-form" autocomplete="off">
+                <div class="password-input-wrap">
+                    <input type="password" id="passwordInput" class="password-input" placeholder="Enter access code" autocomplete="off" autofocus />
+                </div>
+                <button type="submit" class="password-btn">Access Platform</button>
+                <p id="passwordError" class="password-error" hidden>Incorrect access code</p>
+            </form>
+        </div>
+    </div>
+
     <!-- Mobile Header -->
     <div class="mobile-header">
         <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu">
@@ -2757,6 +2886,44 @@
     </svg>
 
     <script>
+        // =============================================================================
+        // PASSWORD GATE
+        // =============================================================================
+
+        (function() {
+            const HASH = '8fac0f0dbb8aab978058e9d170d2711cdc4ff111d0cd11341dfa7c83e256e130';
+
+            async function sha256(text) {
+                const data = new TextEncoder().encode(text);
+                const buf = await crypto.subtle.digest('SHA-256', data);
+                return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+
+            // Check if already authenticated this session
+            if (sessionStorage.getItem('equitas_auth') === 'true') {
+                document.getElementById('passwordGate').classList.add('hidden');
+            } else {
+                document.body.classList.add('gated');
+            }
+
+            document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const input = document.getElementById('passwordInput');
+                const error = document.getElementById('passwordError');
+                const hash = await sha256(input.value);
+
+                if (hash === HASH) {
+                    sessionStorage.setItem('equitas_auth', 'true');
+                    document.getElementById('passwordGate').classList.add('hidden');
+                    document.body.classList.remove('gated');
+                } else {
+                    error.hidden = false;
+                    input.value = '';
+                    input.focus();
+                }
+            });
+        })();
+
         // =============================================================================
         // API SERVICE LAYER
         // =============================================================================
