@@ -28,7 +28,7 @@ dependencies = [
     "anthropic>=0.40.0",
     "langchain>=0.3.0",
     "langchain-anthropic>=0.3.0",
-    "langchain-chroma>=0.2.0",
+    "langchain-chroma>=0.2.6",
 
     # Vector Database & Embeddings
     "chromadb>=0.5.0",
